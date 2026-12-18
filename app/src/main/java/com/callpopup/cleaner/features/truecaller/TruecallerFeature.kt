@@ -18,7 +18,7 @@ object TruecallerFeature {
     fun hasAccessibilityPermission(context: Context): Boolean {
         val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
         val expected = ComponentName(context, PopupAccessibilityService::class.java)
-        return manager.getEnabledAccessibilityServiceList(AccessibilityManager.FEEDBACK_ALL_MASK)
+        return manager.getEnabledAccessibilityServiceList(android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
             .any { info ->
                 info.resolveInfo?.serviceInfo?.let {
                     it.packageName == expected.packageName && it.name == expected.className
