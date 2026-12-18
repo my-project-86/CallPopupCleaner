@@ -1,0 +1,3 @@
+<resources>
+    <string name="service_description">Detects and dismisses the Truecaller after-call popup.</string>
+</resources>
