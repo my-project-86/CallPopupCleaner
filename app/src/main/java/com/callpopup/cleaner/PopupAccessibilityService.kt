@@ -15,6 +15,7 @@ class PopupAccessibilityService : AccessibilityService() {
     private var lastClick = 0L
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (!com.callpopup.cleaner.core.FeaturePreferences.isEnabled(this, com.callpopup.cleaner.core.FeaturePreferences.TRUECALLER_KEY, true)) return
         if (event == null) return
 
         // React immediately. No Handler, no postDelayed.

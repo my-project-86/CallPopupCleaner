@@ -1,3 +1,4 @@
 <resources>
-    <string name="service_description">Detects and dismisses the Truecaller after-call popup.</string>
+    <string name="app_name">PocketPilot</string>
+    <string name="service_description">Dismisses the Truecaller after-call popup when this feature is enabled.</string>
 </resources>
