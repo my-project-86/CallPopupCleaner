@@ -12,10 +12,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Call
-import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -25,7 +25,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -35,49 +34,29 @@ import com.callpopup.cleaner.features.truecaller.TruecallerFeature
 @Composable
 fun PocketPilotApp() {
     val context = LocalContext.current
-    var enabled by remember { mutableStateOf(TruecallerFeature.isEnabled(context)) }
+    var afterCallEnabled by remember { mutableStateOf(TruecallerFeature.isEnabled(context)) }
+    var spamEnabled by remember { mutableStateOf(FeaturePreferences.isEnabled(context, FeaturePreferences.SPAM_AGENT_KEY, false)) }
+    var blockEnabled by remember { mutableStateOf(FeaturePreferences.isEnabled(context, FeaturePreferences.BLOCK_POPUP_KEY, true)) }
+    var spamRunning by remember { mutableStateOf(FeaturePreferences.isEnabled(context, FeaturePreferences.SPAM_RUNNING_KEY, false)) }
+    var spamPaused by remember { mutableStateOf(FeaturePreferences.isEnabled(context, FeaturePreferences.SPAM_PAUSED_KEY, false)) }
     var permission by remember { mutableStateOf(TruecallerFeature.hasAccessibilityPermission(context)) }
     var darkMode by remember { mutableStateOf(FeaturePreferences.isEnabled(context, FeaturePreferences.DARK_THEME_KEY, true)) }
     var showSettings by remember { mutableStateOf(false) }
 
-    BackHandler(enabled = showSettings) {
-        showSettings = false
-    }
+    BackHandler(enabled = showSettings) { showSettings = false }
 
-    val colors = if (darkMode) darkColorScheme(
-        primary = Color(0xFF62A0FF),
-        secondary = Color(0xFF35D9E8),
-        tertiary = Color(0xFFB18AFF),
-        background = Color(0xFF080F22),
-        surface = Color(0xFF111C34),
-        surfaceVariant = Color(0xFF202D49),
-        onBackground = Color(0xFFF3F6FF),
-        onSurface = Color(0xFFF3F6FF),
-        onSurfaceVariant = Color(0xFFB8C6DF)
-    ) else lightColorScheme(
-        primary = Color(0xFF2868D8),
-        secondary = Color(0xFF008C9B),
-        tertiary = Color(0xFF7551C8)
-    )
-
-    MaterialTheme(colorScheme = colors) {
+    PocketPilotTheme(darkTheme = darkMode) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
                 if (showSettings) {
-                    SettingsScreen(
-                        darkMode = darkMode,
-                        onThemeChange = {
-                            darkMode = it
-                            FeaturePreferences.setEnabled(context, FeaturePreferences.DARK_THEME_KEY, it)
-                        },
-                        onBack = { showSettings = false }
-                    )
+                    SettingsScreen(darkMode, onThemeChange = {
+                        darkMode = it
+                        FeaturePreferences.setEnabled(context, FeaturePreferences.DARK_THEME_KEY, it)
+                    }, onBack = { showSettings = false })
                 } else {
                     Column(
-                        Modifier.fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 20.dp, vertical = 18.dp),
-                        verticalArrangement = Arrangement.spacedBy(18.dp)
+                        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
@@ -89,56 +68,100 @@ fun PocketPilotApp() {
                             }
                         }
                         AnimatedVisibility(true, enter = fadeIn() + slideInVertically()) {
-                            Card(
-                                shape = RoundedCornerShape(26.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                            ) {
-                                Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(
-                                    Color(0xFF1C4C9B), Color(0xFF142C5B), Color(0xFF20204C)
-                                ))).padding(22.dp)) {
+                            Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                                Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF9B3D08), Color(0xFFEF790D), Color(0xFF193D67)))).padding(20.dp)) {
                                     Column {
-                                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = Color(0xFF55E7F2))
-                                        Spacer(Modifier.height(12.dp))
+                                        Icon(Icons.Rounded.AutoAwesome, null, tint = Color(0xFFFFD36B))
+                                        Spacer(Modifier.height(10.dp))
                                         Text("One hub. More control.", style = MaterialTheme.typography.headlineSmall, color = Color.White)
-                                        Text("Manage useful phone automations from one clean dashboard.", color = Color(0xFFD5E5FF))
-                                        Spacer(Modifier.height(18.dp))
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Color(0xFF65F0C1))
-                                            Spacer(Modifier.width(8.dp))
-                                            Text("1 feature available", color = Color.White)
-                                        }
+                                        Text("Manage your Truecaller automations.", color = Color.White.copy(alpha = .86f))
+                                        Spacer(Modifier.height(8.dp))
+                                        Text("3 feature modules", color = Color.White, style = MaterialTheme.typography.labelLarge)
                                     }
                                 }
                             }
                         }
                         Text("YOUR FEATURES", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
                         FeatureCard(
-                            title = "Truecaller Popup Cleaner",
-                            subtitle = "Dismiss the after-call popup automatically.",
+                            title = "After-Call Popup Cleaner",
+                            subtitle = "Dismiss the popup after a call ends.",
                             icon = Icons.Rounded.Call,
-                            enabled = enabled,
-                            status = if (!enabled) "Turned off" else if (permission) "Accessibility service connected" else "Needs Accessibility permission",
-                            onToggle = { value ->
-                                enabled = value
-                                TruecallerFeature.setEnabled(context, value)
-                                if (value && !permission) {
-                                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            enabled = afterCallEnabled,
+                            status = if (afterCallEnabled && permission) "Accessibility connected" else if (afterCallEnabled) "Needs Accessibility permission" else "Turned off",
+                            onToggle = { v ->
+                                afterCallEnabled = v
+                                TruecallerFeature.setEnabled(context, v)
+                                if (v && !permission) context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                            }
+                        )
+                        FeatureCard(
+                            title = "Spam History Agent",
+                            subtitle = "Periodic spam-tab cleanup controls.",
+                            icon = Icons.Rounded.DeleteSweep,
+                            enabled = spamEnabled,
+                            status = if (!spamEnabled) "Turned off" else if (spamRunning && spamPaused) "Paused" else if (spamRunning) "Agent session active" else "Enabled · 15-minute schedule",
+                            onToggle = {
+                                spamEnabled = it
+                                FeaturePreferences.setEnabled(context, FeaturePreferences.SPAM_AGENT_KEY, it)
+                                if (!it) {
+                                    spamRunning = false; spamPaused = false
+                                    FeaturePreferences.setEnabled(context, FeaturePreferences.SPAM_RUNNING_KEY, false)
+                                    FeaturePreferences.setEnabled(context, FeaturePreferences.SPAM_PAUSED_KEY, false)
                                 }
                             }
                         )
-                        if (enabled && !permission) {
-                            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                                Column(Modifier.padding(16.dp)) {
-                                    Text("One more step", style = MaterialTheme.typography.titleMedium)
-                                    Text("Enable PocketPilot in Android Accessibility settings to activate this feature.")
-                                    TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) {
-                                        Text("Open Accessibility settings")
+                        if (spamEnabled) {
+                            Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text("Agent controls", style = MaterialTheme.typography.titleMedium)
+                                    Text("Open Truecaller and keep its Spam filter visible while the session runs. Pause before using the screen.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(modifier = Modifier.weight(1f), enabled = !spamRunning, onClick = {
+                                            spamRunning = true; spamPaused = false
+                                            FeaturePreferences.setEnabled(context, FeaturePreferences.SPAM_RUNNING_KEY, true)
+                                            FeaturePreferences.setEnabled(context, FeaturePreferences.SPAM_PAUSED_KEY, false)
+                                            val launch = context.packageManager.getLaunchIntentForPackage("com.truecaller")
+                                            if (launch != null) context.startActivity(launch)
+                                        }) { Text("Start") }
+                                        OutlinedButton(modifier = Modifier.weight(1f), enabled = spamRunning && !spamPaused, onClick = {
+                                            spamPaused = true; FeaturePreferences.setEnabled(context, FeaturePreferences.SPAM_PAUSED_KEY, true)
+                                        }) { Text("Pause") }
                                     }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedButton(modifier = Modifier.weight(1f), enabled = spamRunning && spamPaused, onClick = {
+                                            spamPaused = false; FeaturePreferences.setEnabled(context, FeaturePreferences.SPAM_PAUSED_KEY, false)
+                                        }) { Text("Resume") }
+                                        OutlinedButton(modifier = Modifier.weight(1f), enabled = spamRunning, onClick = {
+                                            spamRunning = false; spamPaused = false
+                                            FeaturePreferences.setEnabled(context, FeaturePreferences.SPAM_RUNNING_KEY, false)
+                                            FeaturePreferences.setEnabled(context, FeaturePreferences.SPAM_PAUSED_KEY, false)
+                                        }) { Text("Stop") }
+                                    }
+                                    Text("Note: unattended bulk deletion is not activated yet; the agent controls currently manage the session only.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                                 }
                             }
                         }
-                        Text("More tools will appear here as separate modules.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.height(16.dp))
+                        FeatureCard(
+                            title = "Block Popup Cleaner",
+                            subtitle = "Close both post-block confirmation popups.",
+                            icon = Icons.Rounded.Shield,
+                            enabled = blockEnabled,
+                            status = if (blockEnabled) "Watching for block confirmations" else "Turned off",
+                            onToggle = {
+                                blockEnabled = it
+                                FeaturePreferences.setEnabled(context, FeaturePreferences.BLOCK_POPUP_KEY, it)
+                            }
+                        )
+                        if ((afterCallEnabled || blockEnabled) && !permission) {
+                            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                                Column(Modifier.padding(16.dp)) {
+                                    Text("Accessibility permission required", style = MaterialTheme.typography.titleMedium)
+                                    Text("Enable PocketPilot in Android Accessibility settings.")
+                                    TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }) { Text("Open Accessibility settings") }
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
                     }
                 }
             }
@@ -148,52 +171,20 @@ fun PocketPilotApp() {
 
 @Composable
 fun SettingsScreen(darkMode: Boolean, onThemeChange: (Boolean) -> Unit, onBack: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
-    ) {
-        Surface(
-            onClick = onBack,
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            tonalElevation = 2.dp
-        ) {
-            Row(
-                Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null)
-                Text("Back", style = MaterialTheme.typography.labelLarge)
-            }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Surface(onClick = onBack, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+            Text("‹   Back", Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.labelLarge)
         }
         Text("Settings", style = MaterialTheme.typography.headlineMedium)
-        Card(
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Row(
-                Modifier.fillMaxWidth().padding(18.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Dark appearance", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(4.dp))
                     Text("Use the midnight PocketPilot theme.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Switch(
-                    checked = darkMode,
-                    onCheckedChange = onThemeChange,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
-                        checkedTrackColor = MaterialTheme.colorScheme.primary,
-                        uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-                )
+                PocketPilotSwitch(checked = darkMode, onCheckedChange = onThemeChange)
             }
         }
-        Text("PocketPilot 2.1", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("PocketPilot 2.3", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

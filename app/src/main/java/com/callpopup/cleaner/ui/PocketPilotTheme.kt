@@ -1,30 +1,27 @@
 package com.callpopup.cleaner.ui
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
-import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-private val Navy = Color(0xFF080F22)
-private val Blue = Color(0xFF62A0FF)
-private val Cyan = Color(0xFF35D9E8)
 private val DarkScheme = darkColorScheme(
-    primary = Blue, secondary = Cyan, tertiary = Color(0xFFB18AFF),
-    background = Navy, surface = Color(0xFF111C34),
-    surfaceVariant = Color(0xFF202D49),
-    onBackground = Color(0xFFF3F6FF), onSurface = Color(0xFFF3F6FF),
-    onSurfaceVariant = Color(0xFFB8C6DF)
+    primary = Color(0xFFFF9A24), onPrimary = Color(0xFF281300),
+    secondary = Color(0xFF58C9F4), tertiary = Color(0xFFFFC45C),
+    background = Color(0xFF080F22), surface = Color(0xFF111C34),
+    surfaceVariant = Color(0xFF202D49), onBackground = Color(0xFFF3F6FF),
+    onSurface = Color(0xFFF3F6FF), onSurfaceVariant = Color(0xFFB8C6DF),
+    outline = Color(0xFF71809C)
 )
 private val LightScheme = lightColorScheme(
-    primary = Color(0xFF2868D8), secondary = Color(0xFF008C9B),
-    tertiary = Color(0xFF7551C8),
-    background = Color(0xFFF3F6FC), surface = Color.White
+    primary = Color(0xFFB95A08), onPrimary = Color.White,
+    secondary = Color(0xFF087EAA), tertiary = Color(0xFFB47712),
+    background = Color(0xFFF5F7FB), surface = Color.White,
+    surfaceVariant = Color(0xFFE8EEF7), outline = Color(0xFF8796AC)
 )
 
 @Composable
-fun PocketPilotTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) DarkScheme else LightScheme, content = content)
+fun PocketPilotTheme(darkTheme: Boolean = true, content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = if (darkTheme) DarkScheme else LightScheme, content = content)
 }
