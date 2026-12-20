@@ -22,7 +22,7 @@ fun FeatureCard(
     status: String, onToggle: (Boolean) -> Unit, modifier: Modifier = Modifier
 ) {
     val scale by animateFloatAsState(if (enabled) 1f else .985f, label = "cardScale")
-    val accent by animateColorAsState(if (enabled) Color(0xFF35D9E8) else Color(0xFF71809C), label = "accent")
+    val accent by animateColorAsState(if (enabled) Color(0xFF35D9E8) else Color(0xFF8794AA), label = "accent")
     Card(
         modifier = modifier.fillMaxWidth().scale(scale),
         shape = RoundedCornerShape(22.dp),
@@ -46,7 +46,20 @@ fun FeatureCard(
                 Spacer(Modifier.height(6.dp))
                 Text(status, style = MaterialTheme.typography.labelSmall, color = accent)
             }
-            Switch(checked = enabled, onCheckedChange = onToggle)
+            Switch(
+                checked = enabled,
+                onCheckedChange = onToggle,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = Color(0xFF1678E8),
+                    checkedBorderColor = Color(0xFF35D9E8),
+                    checkedIconColor = Color(0xFF1678E8),
+                    uncheckedThumbColor = Color(0xFFE0E6F0),
+                    uncheckedTrackColor = Color(0xFF34435E),
+                    uncheckedBorderColor = Color(0xFF71809C),
+                    uncheckedIconColor = Color(0xFF34435E)
+                )
+            )
         }
     }
 }
