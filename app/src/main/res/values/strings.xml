@@ -1,4 +1,4 @@
 <resources>
     <string name="app_name">PocketPilot</string>
-    <string name="service_description">Dismisses the Truecaller after-call popup when this feature is enabled.</string>
+    <string name="service_description">Dismisses Truecaller post-call and post-block popups, and performs user-controlled cleanup in the selected Spam filter.</string>
 </resources>

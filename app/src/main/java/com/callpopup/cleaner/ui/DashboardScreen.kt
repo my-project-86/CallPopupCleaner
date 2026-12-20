@@ -69,12 +69,12 @@ fun PocketPilotApp() {
                         }
                         AnimatedVisibility(true, enter = fadeIn() + slideInVertically()) {
                             Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                                Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF9B3D08), Color(0xFFEF790D), Color(0xFF193D67)))).padding(20.dp)) {
+                                Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF8E3C09), Color(0xFFE87912), Color(0xFF173A61)))).padding(20.dp)) {
                                     Column {
                                         Icon(Icons.Rounded.AutoAwesome, null, tint = Color(0xFFFFD36B))
                                         Spacer(Modifier.height(10.dp))
                                         Text("One hub. More control.", style = MaterialTheme.typography.headlineSmall, color = Color.White)
-                                        Text("Manage your Truecaller automations.", color = Color.White.copy(alpha = .86f))
+                                        Text("Manage your Truecaller automations.", color = Color.White.copy(alpha = .88f))
                                         Spacer(Modifier.height(8.dp))
                                         Text("3 feature modules", color = Color.White, style = MaterialTheme.typography.labelLarge)
                                     }
@@ -84,7 +84,7 @@ fun PocketPilotApp() {
                         Text("YOUR FEATURES", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
                         FeatureCard(
                             title = "After-Call Popup Cleaner",
-                            subtitle = "Dismiss the popup after a call ends.",
+                            subtitle = "Dismiss the popup after a call ends. Incoming-call popups stay visible.",
                             icon = Icons.Rounded.Call,
                             enabled = afterCallEnabled,
                             status = if (afterCallEnabled && permission) "Accessibility connected" else if (afterCallEnabled) "Needs Accessibility permission" else "Turned off",
@@ -96,10 +96,10 @@ fun PocketPilotApp() {
                         )
                         FeatureCard(
                             title = "Spam History Agent",
-                            subtitle = "Periodic spam-tab cleanup controls.",
+                            subtitle = "Clean entries from the selected Truecaller Spam filter.",
                             icon = Icons.Rounded.DeleteSweep,
                             enabled = spamEnabled,
-                            status = if (!spamEnabled) "Turned off" else if (spamRunning && spamPaused) "Paused" else if (spamRunning) "Agent session active" else "Enabled · 15-minute schedule",
+                            status = if (!spamEnabled) "Turned off" else if (spamRunning && spamPaused) "Paused" else if (spamRunning) "Agent running · Spam filter required" else "Ready · 15-minute periodic mode",
                             onToggle = {
                                 spamEnabled = it
                                 FeaturePreferences.setEnabled(context, FeaturePreferences.SPAM_AGENT_KEY, it)
@@ -113,8 +113,8 @@ fun PocketPilotApp() {
                         if (spamEnabled) {
                             Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text("Agent controls", style = MaterialTheme.typography.titleMedium)
-                                    Text("Open Truecaller and keep its Spam filter visible while the session runs. Pause before using the screen.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("Spam agent controls", style = MaterialTheme.typography.titleMedium)
+                                    Text("Open Truecaller → Calls → Spam. Start the agent there. It only attempts cleanup when Android exposes the Spam filter as selected. UI automation can temporarily use the screen; pause it before interacting.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Button(modifier = Modifier.weight(1f), enabled = !spamRunning, onClick = {
                                             spamRunning = true; spamPaused = false
@@ -124,12 +124,14 @@ fun PocketPilotApp() {
                                             if (launch != null) context.startActivity(launch)
                                         }) { Text("Start") }
                                         OutlinedButton(modifier = Modifier.weight(1f), enabled = spamRunning && !spamPaused, onClick = {
-                                            spamPaused = true; FeaturePreferences.setEnabled(context, FeaturePreferences.SPAM_PAUSED_KEY, true)
+                                            spamPaused = true
+                                            FeaturePreferences.setEnabled(context, FeaturePreferences.SPAM_PAUSED_KEY, true)
                                         }) { Text("Pause") }
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         OutlinedButton(modifier = Modifier.weight(1f), enabled = spamRunning && spamPaused, onClick = {
-                                            spamPaused = false; FeaturePreferences.setEnabled(context, FeaturePreferences.SPAM_PAUSED_KEY, false)
+                                            spamPaused = false
+                                            FeaturePreferences.setEnabled(context, FeaturePreferences.SPAM_PAUSED_KEY, false)
                                         }) { Text("Resume") }
                                         OutlinedButton(modifier = Modifier.weight(1f), enabled = spamRunning, onClick = {
                                             spamRunning = false; spamPaused = false
@@ -137,22 +139,22 @@ fun PocketPilotApp() {
                                             FeaturePreferences.setEnabled(context, FeaturePreferences.SPAM_PAUSED_KEY, false)
                                         }) { Text("Stop") }
                                     }
-                                    Text("Note: unattended bulk deletion is not activated yet; the agent controls currently manage the session only.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                                    Text("Safety: deletion is restricted to a selected Spam filter and visible rows. If Truecaller does not expose selection controls, the agent will stop without deleting.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                                 }
                             }
                         }
                         FeatureCard(
                             title = "Block Popup Cleaner",
-                            subtitle = "Close both post-block confirmation popups.",
+                            subtitle = "Dismiss both post-block confirmation sheets only.",
                             icon = Icons.Rounded.Shield,
                             enabled = blockEnabled,
-                            status = if (blockEnabled) "Watching for block confirmations" else "Turned off",
+                            status = if (blockEnabled) "Watching for post-block confirmation" else "Turned off",
                             onToggle = {
                                 blockEnabled = it
                                 FeaturePreferences.setEnabled(context, FeaturePreferences.BLOCK_POPUP_KEY, it)
                             }
                         )
-                        if ((afterCallEnabled || blockEnabled) && !permission) {
+                        if ((afterCallEnabled || blockEnabled || spamEnabled) && !permission) {
                             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                                 Column(Modifier.padding(16.dp)) {
                                     Text("Accessibility permission required", style = MaterialTheme.typography.titleMedium)
@@ -180,7 +182,7 @@ fun SettingsScreen(darkMode: Boolean, onThemeChange: (Boolean) -> Unit, onBack: 
             Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Dark appearance", style = MaterialTheme.typography.titleMedium)
-                    Text("Use the midnight PocketPilot theme.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Use the matching navy, orange and blue PocketPilot theme.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 PocketPilotSwitch(checked = darkMode, onCheckedChange = onThemeChange)
             }
