@@ -24,21 +24,41 @@ class PopupAccessibilityService : AccessibilityService() {
     private var spamActionPending = false
     private var lastSpamAction = 0L
 
+    private var lastAfterCallClick = 0L
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
-        val root = windows.firstOrNull { it.root?.packageName?.toString() == TARGET_PACKAGE }?.root
-            ?: return
-        val text = collectText(root).lowercase()
+        val eventPackage = event.packageName?.toString()
+        if (eventPackage != TARGET_PACKAGE && event.eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED) return
 
-        val isPostBlockPopup = text.contains("you blocked") ||
-            (text.contains("help the community") &&
-             (text.contains("suggest a name") || text.contains("is the name correct")))
+        val root = windows.firstOrNull { it.root?.packageName?.toString() == TARGET_PACKAGE }?.root ?: return
+        val screenText = collectText(root).lowercase()
+
+        val incomingCallVisible = listOf(
+            "incoming call", "answer", "decline", "reject call",
+            "calling...", "ringing", "answering", "call in progress"
+        ).any { screenText.contains(it) }
+
+        if (FeaturePreferences.isEnabled(this, FeaturePreferences.TRUECALLER_KEY, true) && !incomingCallVisible) {
+            val now = System.currentTimeMillis()
+            if (now - lastAfterCallClick >= 800) {
+                val close = findCloseButton(root)
+                if (close != null && close.isEnabled && close.isClickable &&
+                    close.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                    lastAfterCallClick = now
+                    Log.d(TAG, "Truecaller non-incoming popup close button clicked")
+                }
+            }
+        }
+
+        val isPostBlockPopup = screenText.contains("you blocked") ||
+            (screenText.contains("help the community") &&
+             (screenText.contains("suggest a name") || screenText.contains("is the name correct")))
 
         if (FeaturePreferences.isEnabled(this, FeaturePreferences.BLOCK_POPUP_KEY, true)) {
             if (isPostBlockPopup && !blockPopupWasVisible) {
                 blockPopupWasVisible = true
-                // Act on the first accessibility event that exposes the sheet. No timer/debounce.
-                val close = findCloseControl(root)
+                val close = findCloseButton(root)
                 val closed = close?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
                 if (!closed) performGlobalAction(GLOBAL_ACTION_BACK)
                 Log.d(TAG, "Post-block popup close requested immediately")
@@ -51,46 +71,26 @@ class PopupAccessibilityService : AccessibilityService() {
             agentStillActive()) {
             runSpamAgentStep(root)
         }
-
-        // Do not dismiss incoming-call UI. Keep the existing after-call detector.
-        val incoming = listOf("incoming call", "calling...", "answer call", "decline call")
-            .any { text.contains(it) }
-        val afterCall = listOf("call ended", "call duration", "call summary", "after call", "call details")
-            .any { text.contains(it) }
-        if (FeaturePreferences.isEnabled(this, FeaturePreferences.TRUECALLER_KEY, true) &&
-            !incoming && afterCall) {
-            findCloseControl(root)?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-        }
     }
 
-    private fun findCloseControl(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-        val nodes = mutableListOf<AccessibilityNodeInfo>()
-        collectNodes(root) { node ->
-            val label = listOfNotNull(node.text?.toString(), node.contentDescription?.toString(),
-                node.viewIdResourceName).joinToString(" ").lowercase()
-            if (node.isClickable && (label.contains("close") || label.contains("dismiss") ||
-                    label.endsWith(":id/close") || label.endsWith(":id/iv_close"))) nodes.add(node)
+    private fun findCloseButton(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        val description = node.contentDescription?.toString()?.lowercase().orEmpty()
+        val text = node.text?.toString()?.lowercase().orEmpty()
+        val viewId = node.viewIdResourceName?.lowercase().orEmpty()
+        val matches = listOf("close", "dismiss").any { key ->
+            description.contains(key) || text == key || viewId.contains(key)
         }
-        if (nodes.isNotEmpty()) return nodes.first()
-
-        // The Truecaller post-block sheet has an X at the top-right. Only use the
-        // top-right clickable control while the distinctive post-block text is present.
-        val screen = Rect()
-        root.getBoundsInScreen(screen)
-        var candidate: AccessibilityNodeInfo? = null
-        var best = Int.MAX_VALUE
-        collectNodes(root) { node ->
-            if (!node.isClickable || !node.isEnabled) return@collectNodes
-            val b = Rect().also(node::getBoundsInScreen)
-            val nearTopRight = b.centerX() > screen.width() * 0.78 &&
-                b.top < screen.height() * 0.30 && b.width() < screen.width() * 0.22 &&
-                b.height() < screen.height() * 0.16
-            if (nearTopRight) {
-                val score = b.top + (screen.width() - b.right)
-                if (score < best) { best = score; candidate = node }
-            }
+        if (matches) {
+            if (node.isClickable && node.isEnabled) return node
+            val parent = node.parent
+            if (parent != null && parent.isClickable && parent.isEnabled) return parent
         }
-        return candidate
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            val found = findCloseButton(child)
+            if (found != null) return found
+        }
+        return null
     }
 
     private fun runSpamAgentStep(root: AccessibilityNodeInfo) {
