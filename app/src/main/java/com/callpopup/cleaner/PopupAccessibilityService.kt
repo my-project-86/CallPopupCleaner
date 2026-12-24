@@ -32,8 +32,21 @@ class PopupAccessibilityService : AccessibilityService() {
         if (eventPackage != TARGET_PACKAGE && event.eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED) return
 
         val root = windows.firstOrNull { it.root?.packageName?.toString() == TARGET_PACKAGE }?.root ?: return
-        val screenText = collectText(root).lowercase()
+        // Check the post-block sheet first. Avoid a full-tree text concatenation before
+        // acting; scan nodes once and stop as soon as a distinctive marker and close target exist.
+        if (FeaturePreferences.isEnabled(this, FeaturePreferences.BLOCK_POPUP_KEY, true)) {
+            val scan = scanBlockPopup(root)
+            if (scan.first && !blockPopupWasVisible) {
+                blockPopupWasVisible = true
+                val closed = scan.second?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+                if (!closed) performGlobalAction(GLOBAL_ACTION_BACK)
+                Log.d(TAG, "Post-block popup dismissed on first matching accessibility event")
+                return
+            }
+            if (!scan.first) blockPopupWasVisible = false
+        }
 
+        val screenText = collectText(root).lowercase()
         val incomingCallVisible = listOf(
             "incoming call", "answer", "decline", "reject call",
             "calling...", "ringing", "answering", "call in progress"
@@ -51,26 +64,37 @@ class PopupAccessibilityService : AccessibilityService() {
             }
         }
 
-        val isPostBlockPopup = screenText.contains("you blocked") ||
-            (screenText.contains("help the community") &&
-             (screenText.contains("suggest a name") || screenText.contains("is the name correct")))
-
-        if (FeaturePreferences.isEnabled(this, FeaturePreferences.BLOCK_POPUP_KEY, true)) {
-            if (isPostBlockPopup && !blockPopupWasVisible) {
-                blockPopupWasVisible = true
-                val close = findCloseButton(root)
-                val closed = close?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
-                if (!closed) performGlobalAction(GLOBAL_ACTION_BACK)
-                Log.d(TAG, "Post-block popup close requested immediately")
-                return
-            }
-            if (!isPostBlockPopup) blockPopupWasVisible = false
-        }
-
         if (FeaturePreferences.isEnabled(this, FeaturePreferences.SPAM_AGENT_KEY, false) &&
             agentStillActive()) {
             runSpamAgentStep(root)
         }
+    }
+
+    private fun scanBlockPopup(root: AccessibilityNodeInfo): Pair<Boolean, AccessibilityNodeInfo?> {
+        var markerFound = false
+        var closeNode: AccessibilityNodeInfo? = null
+        fun visit(node: AccessibilityNodeInfo) {
+            if (markerFound && closeNode != null) return
+            val label = listOfNotNull(node.text?.toString(), node.contentDescription?.toString())
+                .joinToString(" ").lowercase()
+            if (label.contains("you blocked") ||
+                (label.contains("help the community") &&
+                 (label.contains("suggest a name") || label.contains("is the name correct")))) {
+                markerFound = true
+            }
+            val closeLabel = listOfNotNull(node.text?.toString(), node.contentDescription?.toString(),
+                node.viewIdResourceName).joinToString(" ").lowercase()
+            if (closeNode == null && (closeLabel.contains("close") || closeLabel.contains("dismiss")) &&
+                node.isClickable && node.isEnabled) closeNode = node
+            if (markerFound && closeNode != null) return
+            for (i in 0 until node.childCount) {
+                val child = node.getChild(i) ?: continue
+                visit(child)
+                if (markerFound && closeNode != null) return
+            }
+        }
+        visit(root)
+        return Pair(markerFound, closeNode)
     }
 
     private fun findCloseButton(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
