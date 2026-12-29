@@ -1,6 +1,7 @@
 package com.callpopup.cleaner
 
 import android.accessibilityservice.AccessibilityService
+import android.media.AudioManager
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
 import android.graphics.Rect
@@ -25,10 +26,16 @@ class PopupAccessibilityService : AccessibilityService() {
     private var lastSpamAction = 0L
 
     private var lastAfterCallClick = 0L
+    private var rapidoVolumeBeforeMute: Int? = null
+    private val rapidoRestoreRunnable = Runnable { restoreRapidoVolume() }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
-        val eventPackage = event.packageName?.toString()
+        val eventPackage = event.packageName?.toString().orEmpty()
+        if (eventPackage.contains("rapido", ignoreCase = true)) {
+            handleRapidoEvent(event)
+            return
+        }
         if (eventPackage != TARGET_PACKAGE && event.eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED) return
 
         val root = windows.firstOrNull { it.root?.packageName?.toString() == TARGET_PACKAGE }?.root ?: return
@@ -68,6 +75,55 @@ class PopupAccessibilityService : AccessibilityService() {
             agentStillActive()) {
             runSpamAgentStep(root)
         }
+    }
+
+
+    private fun handleRapidoEvent(event: AccessibilityEvent) {
+        if (!FeaturePreferences.isEnabled(this, FeaturePreferences.RAPIDO_MUTE_KEY, false)) {
+            restoreRapidoVolume()
+            return
+        }
+
+        val eventText = event.text.joinToString(" ") { it.toString() }.lowercase()
+        val source = event.source
+        val sourceText = listOfNotNull(source?.text?.toString(), source?.contentDescription?.toString())
+            .joinToString(" ").lowercase()
+        val rootText = rootInActiveWindow?.let { collectText(it) }?.lowercase().orEmpty()
+
+        val reachedControlClicked = event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED &&
+            (eventText.contains("reached") || sourceText.contains("reached") || rootText.contains("reached"))
+        val arrivalAnnouncementChanged = event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
+            listOf(
+                "you have reached", "reached the pickup", "reached the drop",
+                "reached your pickup", "reached your drop", "arrived at pickup",
+                "arrived at drop", "arrived at the location"
+            ).any { phrase -> eventText.contains(phrase) || rootText.contains(phrase) }
+
+        if (reachedControlClicked || arrivalAnnouncementChanged) {
+            muteRapidoAnnouncementTemporarily()
+        }
+    }
+
+    private fun muteRapidoAnnouncementTemporarily() {
+        val audio = getSystemService(AUDIO_SERVICE) as? AudioManager ?: return
+        if (rapidoVolumeBeforeMute == null) {
+            rapidoVolumeBeforeMute = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+        }
+        audio.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0)
+        handler.removeCallbacks(rapidoRestoreRunnable)
+        handler.postDelayed(rapidoRestoreRunnable, 5_000L)
+        Log.d(TAG, "Rapido arrival announcement: temporary media mute")
+    }
+
+    private fun restoreRapidoVolume() {
+        handler.removeCallbacks(rapidoRestoreRunnable)
+        val previous = rapidoVolumeBeforeMute ?: return
+        val audio = getSystemService(AUDIO_SERVICE) as? AudioManager
+        if (audio != null && audio.getStreamVolume(AudioManager.STREAM_MUSIC) == 0) {
+            audio.setStreamVolume(AudioManager.STREAM_MUSIC, previous, 0)
+        }
+        rapidoVolumeBeforeMute = null
+        Log.d(TAG, "Rapido temporary mute ended; previous media volume restored when unchanged")
     }
 
     private fun scanBlockPopup(root: AccessibilityNodeInfo): Pair<Boolean, AccessibilityNodeInfo?> {
@@ -226,6 +282,12 @@ class PopupAccessibilityService : AccessibilityService() {
     override fun onInterrupt() {
         spamActionPending = false
         blockPopupWasVisible = false
+        restoreRapidoVolume()
         Log.d(TAG, "Accessibility service interrupted")
+    }
+
+    override fun onDestroy() {
+        restoreRapidoVolume()
+        super.onDestroy()
     }
 }

@@ -17,6 +17,7 @@ import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -37,6 +38,7 @@ fun PocketPilotApp() {
     var afterCallEnabled by remember { mutableStateOf(TruecallerFeature.isEnabled(context)) }
     var spamEnabled by remember { mutableStateOf(FeaturePreferences.isEnabled(context, FeaturePreferences.SPAM_AGENT_KEY, false)) }
     var blockEnabled by remember { mutableStateOf(FeaturePreferences.isEnabled(context, FeaturePreferences.BLOCK_POPUP_KEY, true)) }
+    var rapidoMuteEnabled by remember { mutableStateOf(FeaturePreferences.isEnabled(context, FeaturePreferences.RAPIDO_MUTE_KEY, false)) }
     var spamRunning by remember { mutableStateOf(FeaturePreferences.isEnabled(context, FeaturePreferences.SPAM_RUNNING_KEY, false)) }
     var spamPaused by remember { mutableStateOf(FeaturePreferences.isEnabled(context, FeaturePreferences.SPAM_PAUSED_KEY, false)) }
     var permission by remember { mutableStateOf(TruecallerFeature.hasAccessibilityPermission(context)) }
@@ -74,9 +76,9 @@ fun PocketPilotApp() {
                                         Icon(Icons.Rounded.AutoAwesome, null, tint = Color(0xFFFFD36B))
                                         Spacer(Modifier.height(10.dp))
                                         Text("One hub. More control.", style = MaterialTheme.typography.headlineSmall, color = Color.White)
-                                        Text("Manage your Truecaller automations.", color = Color.White.copy(alpha = .88f))
+                                        Text("Manage your phone automations.", color = Color.White.copy(alpha = .88f))
                                         Spacer(Modifier.height(8.dp))
-                                        Text("3 feature modules", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                                        Text("4 feature modules", color = Color.White, style = MaterialTheme.typography.labelLarge)
                                     }
                                 }
                             }
@@ -154,7 +156,19 @@ fun PocketPilotApp() {
                                 FeaturePreferences.setEnabled(context, FeaturePreferences.BLOCK_POPUP_KEY, it)
                             }
                         )
-                        if ((afterCallEnabled || blockEnabled || spamEnabled) && !permission) {
+                        FeatureCard(
+                            title = "Rapido Reached Announcement Blocker",
+                            subtitle = "Temporarily mutes media audio when the Reached action is detected, then restores your previous volume.",
+                            icon = Icons.Rounded.VolumeOff,
+                            enabled = rapidoMuteEnabled,
+                            status = if (rapidoMuteEnabled) "Watching for Rapido Reached action · 5-second mute" else "Turned off",
+                            onToggle = {
+                                rapidoMuteEnabled = it
+                                FeaturePreferences.setEnabled(context, FeaturePreferences.RAPIDO_MUTE_KEY, it)
+                                if (it && !permission) context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                            }
+                        )
+                        if ((afterCallEnabled || blockEnabled || spamEnabled || rapidoMuteEnabled) && !permission) {
                             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                                 Column(Modifier.padding(16.dp)) {
                                     Text("Accessibility permission required", style = MaterialTheme.typography.titleMedium)

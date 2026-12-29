@@ -10,6 +10,7 @@ object FeaturePreferences {
     const val SPAM_RUNNING_KEY = "spam_agent_running"
     const val SPAM_PAUSED_KEY = "spam_agent_paused"
     const val BLOCK_POPUP_KEY = "feature_block_popup"
+    const val RAPIDO_MUTE_KEY = "feature_rapido_reached_mute"
 
     fun isEnabled(context: Context, key: String, default: Boolean = false): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(key, default)
