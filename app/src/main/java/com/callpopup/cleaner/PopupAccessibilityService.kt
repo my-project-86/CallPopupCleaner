@@ -54,10 +54,15 @@ class PopupAccessibilityService : AccessibilityService() {
         }
 
         val screenText = collectText(root).lowercase()
-        val incomingCallVisible = listOf(
-            "incoming call", "answer", "decline", "reject call",
-            "calling...", "ringing", "answering", "call in progress"
+        // Preserve only a clearly identified incoming-call screen. Generic labels such as
+        // "answer", "ringing" or "call in progress" can also appear during outgoing calls.
+        val hasIncomingLabel = listOf(
+            "incoming call", "incoming voice call", "incoming video call",
+            "incoming audio call", "reject call"
         ).any { screenText.contains(it) }
+        val hasAnswerAndDecline = screenText.contains("answer") &&
+            (screenText.contains("decline") || screenText.contains("reject"))
+        val incomingCallVisible = hasIncomingLabel || hasAnswerAndDecline
 
         if (FeaturePreferences.isEnabled(this, FeaturePreferences.TRUECALLER_KEY, true) && !incomingCallVisible) {
             val now = System.currentTimeMillis()
